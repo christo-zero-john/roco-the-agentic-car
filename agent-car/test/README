@@ -1,0 +1,99 @@
+Here is the finalized, comprehensive document. The introduction is written specifically to give your AI agent direct instructions on how to interpret your requests, and the new 2-column quick-reference table has been added to the very end. 
+
+You can copy this entire block of text below and feed it directly to your coding agent.
+
+***
+
+
+## 1. Board Identification & Naming Convention
+* **Architecture:** Espressif ESP32 (WROOM-32 module).
+* **Silkscreen Anomaly ("P" Prefix):** This specific manufacturer uses a "P" prefix on the board to denote "Pin" or "Port". **In software, "P" translates exactly to "GPIO".** (e.g., Board label `P26` must be referenced in code as `26`).
+* **Operating Voltage:** 3.3V Logic. (Applying 5V to any GPIO or Input pin will permanently damage the chip).
+
+## 2. Physical Pinout Configuration (Spatial Map)
+*Orientation: Viewing the board from the TOP (components facing you), with the micro-USB port pointing UP.*
+
+**LEFT EDGE (Top to Bottom):**
+* `3V3` (3.3V Power)
+* `EN` (Reset/Enable)
+* `SVP` (GPIO 36 / ADC1_0)
+* `SVN` (GPIO 39 / ADC1_3)
+* `P34` (GPIO 34 / ADC1_6)
+* `P35` (GPIO 35 / ADC1_7)
+* `P32` (GPIO 32 / ADC1_4)
+* `P33` (GPIO 33 / ADC1_5)
+* `P25` (GPIO 25 / DAC1)
+* `P26` (GPIO 26 / DAC2)
+* `P27` (GPIO 27)
+* `P14` (GPIO 14)
+* `P12` (GPIO 12 / Strapping)
+* `GND` (Ground)
+* `P13` (GPIO 13)
+* `SD2` (Flash - DO NOT USE)
+* `SD3` (Flash - DO NOT USE)
+* `CMD` (Flash - DO NOT USE)
+* `5V` (5V USB Power / VIN)
+
+**RIGHT EDGE (Top to Bottom):**
+* `GND` (Ground)
+* `P23` (GPIO 23 / VSPI MOSI)
+* `P22` (GPIO 22 / I2C SCL)
+* `TX` (GPIO 1 / UART0 TX)
+* `RX` (GPIO 3 / UART0 RX)
+* `P21` (GPIO 21 / I2C SDA)
+* `GND` (Ground)
+* `P19` (GPIO 19 / VSPI MISO)
+* `P18` (GPIO 18 / VSPI CLK)
+* `P5` (GPIO 5 / VSPI CS / Strapping)
+* `P17` (GPIO 17 / UART2 TX)
+* `P16` (GPIO 16 / UART2 RX)
+* `P4` (GPIO 4)
+* `P0` (GPIO 0 / Boot Mode Strapping)
+* `P2` (GPIO 2 / Built-in LED / Strapping)
+* `P15` (GPIO 15 / Strapping)
+* `SD1` (Flash - DO NOT USE)
+* `SD0` (Flash - DO NOT USE)
+* `CLK` (Flash - DO NOT USE)
+
+## 3. Critical Architectural Rules
+1.  **The ADC2 Wi-Fi Trap:** The ESP32 has two Analog-to-Digital Converters. ADC1 (Pins 32-39) is always available. ADC2 (Pins 2, 4, 12, 13, 14, 15, 25, 26, 27) shares hardware with the Wi-Fi radio. **If the `<WiFi.h>` library is initialized, `analogRead()` will fail on all ADC2 pins.** They must be used strictly for Digital I/O or PWM when Wi-Fi is active.
+2.  **Input-Only Pins (34, 35, 36/SVP, 39/SVN):** These lack internal Pull-Up/Pull-Down resistors and output circuitry. Do not use `digitalWrite()` or `pinMode(pin, INPUT_PULLUP)` on these. Require external hardware resistors if used for digital inputs (like buttons).
+3.  **Strapping Pins (0, 2, 5, 12, 15):** These dictate the boot behavior of the ESP32. Avoid connecting external peripherals that pull these pins HIGH or LOW during boot, or the board may fail to start or enter unwanted flashing modes.
+4.  **Pin Multiplexing:** While pins have default hardware protocols (e.g., I2C on 21/22), the ESP32 GPIO Matrix allows SPI, I2C, UART, and PWM to be mapped to almost any standard GPIO via software initialization.
+
+## 4. Master Pin Specification Table
+
+| Pin on Board | Standard Name | Type | Operation | Features & Constraints | General Use Cases | Best / Example Use Cases |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **3V3** | 3.3V | Power | Power Out | Max 1A total draw | Powering 3.3V sensors | Powering BME280, OLED displays, logic shifters. |
+| **5V** | VIN / 5V | Power | Power In/Out | 5V from USB | Powering heavy 5V loads | 5V Relays, WS2812B NeoPixel strips, 5V Servos. |
+| **GND** | Ground | Power | Ground | Common ground | Completing circuits | Tie all sensor and power supply grounds here. |
+| **EN** | EN / RST | System | Input | Active LOW. | Resetting the board | Wiring a physical "Reboot" button. |
+| **SVP** | GPIO 36 | Analog/Dig | **INPUT ONLY** | ADC1_0. No pull-ups. | High-precision analog | Soil moisture probes, LDR light sensors. |
+| **SVN** | GPIO 39 | Analog/Dig | **INPUT ONLY** | ADC1_3. No pull-ups. | High-precision analog | Battery voltage monitoring. |
+| **P34** | GPIO 34 | Analog/Dig | **INPUT ONLY** | ADC1_6. No pull-ups. | Analog reads, listening | Reading potentiometers. |
+| **P35** | GPIO 35 | Analog/Dig | **INPUT ONLY** | ADC1_7. No pull-ups. | Analog reads, listening | Hall effect sensors, analog joystick axes. |
+| **P32** | GPIO 32 | Analog/Dig | IN / OUT | ADC1_4, Touch9. | General analog/digital | Touch pads, analog water level sensors. |
+| **P33** | GPIO 33 | Analog/Dig | IN / OUT | ADC1_5, Touch8. | General analog/digital | Touch pads, general LEDs, buttons. |
+| **P25** | GPIO 25 | Analog/Dig | IN / OUT | **DAC1**, ADC2 (Trap) | **True Analog Output** | Outputting audio to a speaker/amp. |
+| **P26** | GPIO 26 | Analog/Dig | IN / OUT | **DAC2**, ADC2 (Trap) | **True Analog Output** | Voltage control for analog synthesizers. |
+| **P27** | GPIO 27 | Analog/Dig | IN / OUT | ADC2 (Trap), Touch7 | General Digital I/O | Driving standard LEDs, reading PIR sensors. |
+| **P14** | GPIO 14 | Analog/Dig | IN / OUT | ADC2 (Trap), HSPI CLK | SPI Clock, General I/O | SD Card Reader (Clock), shift registers. |
+| **P12** | GPIO 12 | Analog/Dig | IN / OUT | ADC2, **Strapping** | SPI Input, General I/O | **Avoid if possible.** Boot fails if pulled HIGH. |
+| **P13** | GPIO 13 | Analog/Dig | IN / OUT | ADC2 (Trap), HSPI MOSI| SPI Output, General I/O | SD Card Reader (Data In), indicator LEDs. |
+| **P23** | GPIO 23 | Digital | IN / OUT | VSPI MOSI (Def. SPI) | High-speed data output | TFT LCD Screens (Data line), LED matrices. |
+| **P22** | GPIO 22 | Digital | IN / OUT | **I2C SCL (Def. Clock)** | I2C Communication | Clock line for OLED screens, Gyroscopes. |
+| **P21** | GPIO 21 | Digital | IN / OUT | **I2C SDA (Def. Data)** | I2C Communication | Data line for OLED screens, Gyroscopes. |
+| **TX** | GPIO 1 | Digital | OUT | UART0 TX (USB) | Debugging, Flashing | **Do not use.** Tied to USB output to PC. |
+| **RX** | GPIO 3 | Digital | IN | UART0 RX (USB) | Debugging, Flashing | **Do not use.** Tied to USB input from PC. |
+| **P19** | GPIO 19 | Digital | IN / OUT | VSPI MISO (Def. SPI) | High-speed data input | SD Card reader (Data Out). |
+| **P18** | GPIO 18 | Digital | IN / OUT | VSPI CLK (Def. SPI) | High-speed data clock | TFT LCD Screens (Clock), SPI clock sync. |
+| **P5** | GPIO 5 | Digital | IN / OUT | VSPI CS, **Strapping** | SPI Chip Select | **Avoid on boot.** Outputs PWM signal during boot. |
+| **P17** | GPIO 17 | Digital | IN / OUT | UART2 TX | Serial Communication | Sending data to GPS/GSM modules. |
+| **P16** | GPIO 16 | Digital | IN / OUT | UART2 RX | Serial Communication | Receiving data from GPS/GSM modules. |
+| **P4** | GPIO 4 | Analog/Dig | IN / OUT | ADC2 (Trap), Touch0 | General Digital I/O | Capacitive touch buttons, motor drivers. |
+| **P0** | GPIO 0 | Digital | IN / OUT | **Boot Strapping Pin** | Entering flash mode | **Do not use.** Boot fails if pulled LOW. |
+| **P2** | GPIO 2 | Analog/Dig | IN / OUT | ADC2 (Trap), **Built-in LED**| Visual debugging | Blinking the onboard blue LED. |
+| **P15** | GPIO 15 | Analog/Dig | IN / OUT | ADC2, **Strapping** | General Digital I/O | **Avoid on boot.** Outputs PWM signal during boot. |
+| **SD0 - SD3**| GPIO 7-10 | Flash | DO NOT USE | Hardwired to SPI Flash | **None** | **DANGER.** Connecting wires crashes the board. |
+| **CMD, CLK** | GPIO 11, 6 | Flash | DO NOT USE | Hardwired to SPI Flash | **None** | **DANGER.** Connecting wires crashes the board. |
